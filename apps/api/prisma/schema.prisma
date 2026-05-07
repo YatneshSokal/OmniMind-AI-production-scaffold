@@ -1,0 +1,161 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         Role     @default(USER)
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  workflows Workflow[]
+  uploads   Upload[]
+  memories  MemoryItem[]
+
+  @@map("users")
+}
+
+model Workflow {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    String         @map("user_id") @db.Uuid
+  title     String
+  status    WorkflowStatus @default(CREATED)
+  input     Json
+  plan      Json?
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+
+  user    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks   AgentTask[]
+  events  WorkflowEvent[]
+  outputs GeneratedOutput[]
+
+  @@index([userId, createdAt])
+  @@map("workflows")
+}
+
+model AgentTask {
+  id          String     @id @default(uuid()) @db.Uuid
+  workflowId  String     @map("workflow_id") @db.Uuid
+  agentType   AgentType  @map("agent_type")
+  status      TaskStatus @default(QUEUED)
+  input       Json
+  output      Json?
+  error       String?
+  startedAt   DateTime?  @map("started_at")
+  completedAt DateTime?  @map("completed_at")
+
+  workflow Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@index([workflowId, agentType])
+  @@map("agent_tasks")
+}
+
+model WorkflowEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  workflowId String   @map("workflow_id") @db.Uuid
+  eventType  String   @map("event_type")
+  payload    Json
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  workflow Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@index([workflowId, createdAt])
+  @@map("workflow_events")
+}
+
+model Upload {
+  id           String     @id @default(uuid()) @db.Uuid
+  userId       String     @map("user_id") @db.Uuid
+  kind         UploadKind
+  originalName String     @map("original_name")
+  mimeType     String     @map("mime_type")
+  storageUrl   String     @map("storage_url")
+  sizeBytes    BigInt     @map("size_bytes")
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("uploads")
+}
+
+model MemoryItem {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  sourceType String   @map("source_type")
+  content    String
+  metadata   Json
+  vectorRef  String?  @map("vector_ref")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("memory_items")
+}
+
+model GeneratedOutput {
+  id         String   @id @default(uuid()) @db.Uuid
+  workflowId String   @map("workflow_id") @db.Uuid
+  outputType String   @map("output_type")
+  content    String
+  metadata   Json
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  workflow Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@index([workflowId, createdAt])
+  @@map("generated_outputs")
+}
+
+enum Role {
+  ADMIN
+  OPERATOR
+  USER
+  VIEWER
+}
+
+enum WorkflowStatus {
+  CREATED
+  PLANNING
+  QUEUED
+  RUNNING
+  SYNTHESIZING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum TaskStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum UploadKind {
+  IMAGE
+  AUDIO
+  VIDEO
+  DOCUMENT
+  TEXT
+}
+
+enum AgentType {
+  ORCHESTRATOR
+  VISION
+  SPEECH
+  VIDEO
+  CONTENT
+  RESEARCH
+  SEO
+  MEMORY
+}
